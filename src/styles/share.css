@@ -16,6 +16,7 @@
   background: #f2f1ee;
 }
 .share-quote__note { margin: 0; padding: 20px; font-size: 13px; color: var(--text-2); text-align: center; }
+.share-quote__note--left { padding: 0; text-align: left; }
 .share-quote__actions { display: flex; flex-direction: column; gap: 8px; }
 .share-quote__actions .btn { justify-content: center; padding-top: 12px; padding-bottom: 12px; text-decoration: none; }
 .share-quote__hint { margin: 0; font-size: 11.5px; color: var(--text-3); text-align: center; }

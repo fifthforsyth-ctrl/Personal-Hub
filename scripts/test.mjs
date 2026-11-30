@@ -6322,3 +6322,33 @@ export const supabase = new PostgrestClient("https://hub.test/rest/v1", { fetch:
 
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);
+
+// Share week: the week as one picture on the clipboard (2026-11-30).
+{
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const W = await import("../src/lib/weekShare.js");
+  const days = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"];
+  const c = (id, start_time, end_time, extra = {}) => ({ id, start_time, end_time, title: id, ...extra });
+  const byDay = new Map(days.map((d) => [d, []]));
+  byDay.get("2026-11-30").push(c("a", "09:00", "11:00", { color: "slate" }), c("b", "10:00", "10:30"));
+  byDay.get("2026-12-02").push(c("e", "04:30", "05:00"), c("f", "20:00", "22:30", { color: "ink" }));
+  const L = W.layoutWeekImage(days, byDay, { today: "2026-12-02", thisYear: 2026 });
+
+  ok("the picture is the week's seven days in order, today marked", L.cols.length === 7 && L.cols[0].dow === "SUN" && L.cols[3].today && L.cols.filter((x) => x.today).length === 1);
+  ok("it's named and summed like the Week tab", L.title === "Nov 29 – Dec 5" && /^7h 30m planned · 4 blocks$/.test(L.summary), L.summary);
+  ok("its clock widens to the week's earliest and latest blocks", L.range.start === 4 * 60 && L.range.end === 23 * 60);
+  ok("every block is drawn, inside its own day", L.blocks.length === 4 && L.blocks.every((b) => { const col = L.cols.find((x) => (byDay.get(x.date) ?? []).includes(b.chunk)); return b.x >= col.x - 0.01 && b.x + b.w <= col.x + col.w + 0.01; }));
+  const a = L.blocks.find((b) => b.chunk.id === "a");
+  const b2 = L.blocks.find((b) => b.chunk.id === "b");
+  ok("blocks that share time sit side by side", b2.x > a.x && a.narrow && Math.abs(a.w - b2.w) < 0.01);
+  ok("a block's height is its length", Math.abs(L.blocks.find((b) => b.chunk.id === "f").h - (5 * L.grid.slotH - 2)) < 0.01);
+  ok("a block keeps its colour, plain when it has none", L.blocks.find((b) => b.chunk.id === "f").color.key === "ink" && b2.color.key === "plain");
+  ok("an empty week still draws, with nothing planned", W.layoutWeekImage(days, new Map()).summary === "Nothing planned yet");
+  ok("the file is named for its Sunday", W.weekFileName(days) === "week-2026-11-29.png");
+
+  const share = read("src/components/schedule/ShareWeek.jsx");
+  const lib = read("src/lib/weekShare.js");
+  ok("the clipboard is asked inside the tap, with the picture as a promise", /new window\.ClipboardItem\(\{ "image\/png": blobPromise \}\)/.test(lib) && /const blob = renderWeekImage\(/.test(share) && /copyImage\(blob\)/.test(share) && !/await[^\n]*\n[^\n]*copyImage/.test(share));
+  ok("when it can't copy, the share sheet or a save takes over", /navigator\.share\(\{ files: \[file\] \}\)/.test(share) && /download=\{name\}/.test(share));
+  ok("Share week is on the week, desk and phone", (read("src/components/schedule/WeekSchedule.jsx").match(/<ShareWeek /g) || []).length === 2 && /\.wk-bar\.wk-bar--phone \{ display: flex; \}|\.wk-bar\.wk-bar--phone/.test(read("src/styles/schedule.css")));
+}
