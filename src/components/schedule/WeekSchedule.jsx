@@ -7,6 +7,7 @@ import { useToast } from "../ui/Feedback";
 import LoadError from "../ui/LoadError";
 import Sheet from "../ascent/Sheet";
 import { MiniDay, MiniStrip } from "./Mini";
+import ShareWeek from "./ShareWeek";
 import { gridRange, plannedMinutes, fmtHours, hourLabel, shortTime, spanOf, SLOT } from "../../lib/schedule";
 import { weekDays, parseDateStr, todayStr } from "../../lib/planDates";
 
@@ -48,10 +49,19 @@ export default function WeekSchedule({ anchorDate, onOpenDay }) {
     <>
       <div className="wk-bar">
         <span className="wk-bar__hint">Tap a day to plan it.</span>
-        <button type="button" className="btn btn--sm btn--on-page" onClick={() => setFilling(true)}>
-          <LayoutTemplate size={14} />
-          Use a preset on days
-        </button>
+        <span className="wk-bar__actions">
+          <button type="button" className="btn btn--sm btn--on-page" onClick={() => setFilling(true)}>
+            <LayoutTemplate size={14} />
+            Use a preset on days
+          </button>
+          <ShareWeek days={days} byDay={byDay} ready={Boolean(data)} />
+        </span>
+      </div>
+
+      {/* Phone: the same, above the days. */}
+      <div className="wk-bar wk-bar--phone">
+        <span className="wk-bar__hint">Tap a day to plan it.</span>
+        <ShareWeek days={days} byDay={byDay} ready={Boolean(data)} />
       </div>
 
       {error && !data && <LoadError what="this week" error={error} onRetry={reload} />}
