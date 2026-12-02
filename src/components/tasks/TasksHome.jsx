@@ -7,7 +7,7 @@ import { todayStr } from "../../lib/planDates";
 import { BYPOS, loadColumns, setSection, useTasksStore } from "../../lib/tasksStore";
 import { useToast } from "../ui/Feedback";
 import LoadError from "../ui/LoadError";
-import { Column, HEX, NewColumn, useColumnOps } from "./Columns";
+import { Column, NewColumn, useColumnOps } from "./Columns";
 import { useTaskActions } from "./useTaskActions";
 
 // The Tasks home (Aaron, 2026-11-23): "just be the option to click a big +
@@ -35,7 +35,7 @@ export default function TasksHome({ userId, board }) {
   const [ids, setIds] = useState(null);
   const [error, setError] = useState(null);
   const [adding, setAdding] = useState(false);
-  const { removeColumn, addIn, rename } = useColumnOps(userId, {
+  const { removeColumn, addIn, rename, recolor } = useColumnOps(userId, {
     onRemoved: (sec) => setIds((list) => (list ?? []).filter((id) => id !== sec.id)),
   });
 
@@ -117,7 +117,7 @@ export default function TasksHome({ userId, board }) {
           <Column
             key={sec.id}
             title={sec.title}
-            color={HEX[sec.color]}
+            color={sec.color}
             campId={sec.camp_id}
             sectionId={sec.id}
             items={tops.get(sec.id) ?? []}
@@ -125,6 +125,7 @@ export default function TasksHome({ userId, board }) {
             where={whereOf(sec)}
             onAdd={(t) => addIn(sec.camp_id, sec.id, t)}
             onRename={(title) => rename(sec, title)}
+            onColor={(c) => recolor(sec, c)}
             onRemove={() => removeColumn(sec)}
           />
         ))}

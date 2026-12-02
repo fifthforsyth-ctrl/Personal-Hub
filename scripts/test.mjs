@@ -6214,6 +6214,37 @@ export const supabase = new PostgrestClient("https://hub.test/rest/v1", { fetch:
   ok("the clipboard itself has no To the clipboard button", !src("components/tasks/ClipboardPull.jsx").includes("onClip"));
 }
 
+// Every list on Tasks (Aaron, 2026-12-02): colours, sub-tasks and notes, as
+// the Quests lists had them.
+{
+  const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
+  const row = src("components/tasks/TaskRow.jsx");
+  const cols = src("components/tasks/Columns.jsx");
+  const drag = src("lib/taskDrag.js");
+  const clip = src("components/tasks/ClipboardPull.jsx");
+  const C = await import("../src/lib/taskColors.js");
+  ok("an open task has its colour, notes and a line for sub-tasks", row.includes("<Colors value={step.color ?? null} inherited={inherited}") && row.includes('onEdit?.(step, { note: n })') && row.includes('placeholder="Add a sub-task" onAdd={(texts) => onAddSub(step, texts)}'));
+  ok("a task's notes show under its words while it's closed", row.indexOf('className="tk-text__words"') < row.indexOf('className="tk-text__note"'));
+  ok("a task takes its column's colour, sub-tasks their task's", cols.includes('const inherited = hex ? { color, from: "column" } : null;') && row.includes('const passOn = step.color ? { color: step.color, from: "task" } : inherited;') && row.includes("inherited={passOn}"));
+  ok("a column's dot picks its colour", cols.includes('className="tk-col__dotbtn"') && cols.includes("onColor={(c) => recolor(sec, c)}") && src("components/tasks/TasksHome.jsx").includes("onColor={(c) => recolor(sec, c)}"));
+  ok("every row, sub-tasks too, can be dropped onto to go under it", row.includes("data-step={step.id}") && drag.includes('onDrop?.({ parentId: hit.into.dataset.step })') && /y > b\.top \+ q && y < b\.bottom - q/.test(drag) && drag.includes("source.contains(li)"));
+  ok("the clipboard's tasks can do the same", clip.includes("onEdit={onEdit} onAddSub={onAddSub}"));
+  ok("no colour of its own: its column's", C.tintOf(null, { color: "blue" }).style["--tint"] === "#3b6fd8");
+  ok("its own colour wins, and none keeps it plain", C.tintOf("red", { color: "blue" }).style["--tint"] === "#d64541" && C.tintOf("none", { color: "blue" }).className === "");
+  ok("Tasks' colours are the Quests lists' colours", Object.entries(C.TASK_HEX).every(([k, hex]) => src("components/camp/ColorPick.jsx").includes(`key: "${k}", label: "${k[0].toUpperCase() + k.slice(1)}", hex: "${hex}"`)));
+  const { planMove } = await import("../src/lib/stepMoves.js");
+  const st = [
+    { id: "a", camp_id: "c1", section_id: "s1", parent_id: null, position: 0 },
+    { id: "b", camp_id: "c1", section_id: "s1", parent_id: null, position: 1 },
+    { id: "b1", camp_id: "c1", section_id: "s1", parent_id: "b", position: 0 },
+    { id: "x", camp_id: "c2", section_id: "s9", parent_id: null, position: 0 },
+  ];
+  const under = planMove(st, ["x"], { parentId: "b" });
+  const rx = under.rows.find((r) => r.id === "x");
+  ok("dropped on a task in another column, it goes under it, after its others", rx.parent_id === "b" && rx.camp_id === "c1" && rx.section_id === "s1" && rx.position === 1);
+  ok("a task can't go under its own sub-task", planMove(st, ["b"], { parentId: "b1" }) === null);
+}
+
 // The week's quote's Link keeps its tap area to itself (2026-11-27: its
 // ::after covered the whole Board, so no tap reached the tab bar).
 {

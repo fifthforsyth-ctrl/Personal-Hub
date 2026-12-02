@@ -3,11 +3,12 @@ import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../ui/Feedback";
 import { todayStr } from "../../lib/planDates";
 import { haptic } from "../../lib/haptics";
-import { BYPOS, clipSectionOf, deleteStep, editStep, moveSteps, putBack, takeOut, useTasksStore } from "../../lib/tasksStore";
+import { addUnder, BYPOS, clipSectionOf, deleteStep, editStep, moveSteps, putBack, takeOut, useTasksStore } from "../../lib/tasksStore";
 
 // What a task row does, the same on a column and on the clipboard: tick,
 // change its words (emptied, it goes, with Undo), land where it's dropped
-// (with Undo), and go onto the clipboard from any column (with Undo).
+// or under the task it's dropped on (with Undo), go onto the clipboard from
+// any column (with Undo), take a colour or notes, and gather sub-tasks.
 export function useTaskActions() {
   const toast = useToast();
   const { user } = useAuth();
@@ -59,7 +60,7 @@ export function useTaskActions() {
       try {
         const undo = await moveSteps([step.id], to);
         if (!undo) return;
-        toast.show?.("Moved", {
+        toast.show?.(to.parentId ? "Moved under it" : "Moved", {
           actionLabel: "Undo",
           onAction: () => undo().catch((err) => toast.error(err, "Couldn't put it back.")),
         });
@@ -92,5 +93,33 @@ export function useTaskActions() {
     [toast, userId]
   );
 
-  return { onTick, onText, onDrop, onClip, kidsOf };
+  // Its colour, notes, or note-or-task (Aaron, 2026-12-02).
+  const onEdit = useCallback(
+    async (step, fields) => {
+      try {
+        await editStep(step.id, fields);
+        if ("color" in fields || "kind" in fields) haptic("tap");
+      } catch (err) {
+        toast.error(err, "Couldn't save that change.");
+      }
+    },
+    [toast]
+  );
+
+  // Sub-tasks typed under a task.
+  const onAddSub = useCallback(
+    async (step, texts) => {
+      try {
+        await addUnder(userId, step, texts);
+        haptic("tap");
+        return true;
+      } catch (err) {
+        toast.error(err, "Couldn't add that sub-task.");
+        return false;
+      }
+    },
+    [toast, userId]
+  );
+
+  return { onTick, onText, onDrop, onClip, onEdit, onAddSub, kidsOf };
 }

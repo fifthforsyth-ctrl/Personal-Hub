@@ -6,7 +6,8 @@ import { todayStr } from "../../lib/planDates";
 import { STEP_COLORS } from "../camp/ColorPick";
 import { useConfirm, useToast } from "../ui/Feedback";
 import LoadError from "../ui/LoadError";
-import { addTo, BYPOS, clipSectionOf, dropSection, getSteps, loadCamp, moveSteps, renameSection, setSection, useTasksStore } from "../../lib/tasksStore";
+import { addTo, BYPOS, clipSectionOf, dropSection, editSection, getSteps, loadCamp, moveSteps, renameSection, setSection, useTasksStore } from "../../lib/tasksStore";
+import Colors from "./Colors";
 import TaskRow, { AddTask } from "./TaskRow";
 import { useTaskActions } from "./useTaskActions";
 
@@ -46,7 +47,7 @@ export default function Columns({ userId, camp }) {
     return by;
   }, [steps, camp.id]);
   const loose = (tops.get("") ?? []).filter((st) => !st.done_on);
-  const { removeColumn, addIn, rename } = useColumnOps(userId);
+  const { removeColumn, addIn, rename, recolor } = useColumnOps(userId);
 
   if (!loadedCamps.has(camp.id)) return error ? <LoadError what="this camp's columns" error={error} onRetry={load} /> : <p className="empty">Loading…</p>;
 
@@ -73,13 +74,14 @@ export default function Columns({ userId, camp }) {
           <Column
             key={sec.id}
             title={sec.title}
-            color={HEX[sec.color]}
+            color={sec.color}
             campId={camp.id}
             sectionId={sec.id}
             items={tops.get(sec.id) ?? []}
             actions={actions}
             onAdd={(t) => addIn(camp.id, sec.id, t)}
             onRename={(title) => rename(sec, title)}
+            onColor={(c) => recolor(sec, c)}
             onRemove={() => removeColumn(sec)}
           />
         ))}
@@ -144,22 +146,37 @@ export function useColumnOps(userId, { onRemoved } = {}) {
   }
 
   const rename = (sec, title) => renameSection(sec.id, title).catch((err) => toast.error(err, "Couldn't rename that column."));
+  // A column's colour (camp_sections.color): its dot, and every task in it
+  // that has none of its own.
+  const recolor = (sec, color) => {
+    haptic("tap");
+    return editSection(sec.id, { color: color || null }).catch((err) => toast.error(err, "Couldn't change that column's color."));
+  };
 
-  return { removeColumn, addIn, rename };
+  return { removeColumn, addIn, rename, recolor };
 }
 
-export function Column({ title, color, campId, sectionId, items, actions, onAdd, onRename, onRemove, where = null }) {
+export function Column({ title, color, campId, sectionId, items, actions, onAdd, onRename, onColor, onRemove, where = null }) {
   const [showDone, setShowDone] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [coloring, setColoring] = useState(false);
   const open = items.filter((st) => !st.done_on);
   const done = items.filter((st) => st.done_on);
-  const { onTick, onText, onDrop, onClip, kidsOf } = actions;
-  const row = (st) => <TaskRow key={st.id} step={st} childrenOf={kidsOf} onTick={onTick} onText={onText} onDrop={onDrop} onClip={onClip} />;
+  const { onTick, onText, onDrop, onClip, onEdit, onAddSub, kidsOf } = actions;
+  const hex = HEX[color];
+  const inherited = hex ? { color, from: "column" } : null;
+  const row = (st) => <TaskRow key={st.id} step={st} childrenOf={kidsOf} inherited={inherited} onTick={onTick} onText={onText} onDrop={onDrop} onEdit={onEdit} onAddSub={onAddSub} onClip={onClip} />;
 
   return (
-    <section className="tk-col" style={color ? { "--col": color } : undefined} aria-label={title} data-col data-camp={campId} data-section={sectionId ?? ""}>
+    <section className="tk-col" style={hex ? { "--col": hex } : undefined} aria-label={title} data-col data-camp={campId} data-section={sectionId ?? ""}>
       <header className="tk-col__head">
-        <i className="tk-col__dot" aria-hidden="true" />
+        {onColor ? (
+          <button type="button" className="tk-col__dotbtn" onClick={() => setColoring((v) => !v)} aria-expanded={coloring} aria-label={`Color of “${title}”`} title="Column color">
+            <i className="tk-col__dot" aria-hidden="true" />
+          </button>
+        ) : (
+          <i className="tk-col__dot" aria-hidden="true" />
+        )}
         {renaming ? (
           <input
             className="input tk-col__rename"
@@ -189,6 +206,12 @@ export function Column({ title, color, campId, sectionId, items, actions, onAdd,
           </button>
         )}
       </header>
+      {coloring && onColor && (
+        <div className="tk-col__colors">
+          <Colors label="Column color" value={color ?? null} onChange={(c) => { onColor(c); setColoring(false); }} />
+          <small>Its tasks wear it too, unless one has its own.</small>
+        </div>
+      )}
       {where}
       <ul className="tk-col__list">
         {open.map(row)}
