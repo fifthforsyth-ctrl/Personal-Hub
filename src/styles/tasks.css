@@ -136,6 +136,66 @@
   border: 1px solid var(--accent-line); border-radius: 12px; background: var(--card); color: inherit; font: inherit; font-size: 16px; line-height: 1.35;
 }
 .tk-subs { margin: 0 0 0 24px; padding: 0; }
+
+/* Its words and, under them, the first of its notes. */
+.tk-text__words { display: block; }
+.tk-text__note {
+  display: flex; align-items: flex-start; gap: 5px; margin-top: 3px; color: var(--text-2); font-size: 12.5px; line-height: 1.35;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal;
+}
+.tk-text__note svg { display: inline; vertical-align: -1px; margin-right: 4px; }
+
+/* A colour (its own, or its column's or task's): a soft wash on the row and
+   its tick ringed in it (Aaron, 2026-12-02). */
+.tk-row.is-tinted > .tk-row__line { background: color-mix(in srgb, var(--tint) 10%, var(--card)); }
+.tk-row.is-tinted > .tk-row__line .tk-tick { border-color: var(--tint); }
+.tk-row.is-tinted > .tk-row__line .tk-tick.is-on { background: var(--tint); border-color: var(--tint); }
+.tk-row.is-tinted > .tk-row__line .tk-dot { background: var(--tint); }
+.tk-subs .tk-row__line, .tk-row + .tk-row > .tk-row__line { margin-top: 3px; }
+
+/* Open: its colour, notes, sub-tasks and tools, under its words. */
+.tk-row.is-open > .tk-row__line { background: var(--bg); }
+.tk-row.is-open.is-tinted > .tk-row__line { background: color-mix(in srgb, var(--tint) 16%, var(--card)); }
+.tk-more { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 8px; padding: 12px 10px 10px; border-radius: 14px; background: var(--bg); }
+.tk-more__field { display: flex; flex-direction: column; gap: 6px; }
+.tk-more__label { color: var(--text-2); font-size: 12px; font-weight: 600; }
+.tk-more__notes {
+  display: block; width: 100%; min-height: 64px; padding: 10px 12px; resize: none; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; font: inherit; font-size: 16px; line-height: 1.4;
+}
+.tk-more__notes:focus { outline: none; border-color: var(--accent-line); }
+.tk-more .tk-add { padding: 0; }
+.tk-more .tk-add__input:not(:focus) { background: var(--card); border-color: var(--line); }
+.tk-more__tools { display: flex; align-items: center; gap: 14px; min-height: 44px; }
+.tk-more__tools .spacer { flex: 1; }
+.tk-more__done { min-height: 40px; padding: 0 18px; }
+
+/* Swatches: a thumb-sized round of each colour, the one it has ringed. */
+.tk-colors { display: flex; flex-wrap: wrap; gap: 6px; }
+.tk-swatch {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--swatch); color: #fff; cursor: pointer;
+}
+.tk-swatch:active { transform: scale(0.9); }
+.tk-swatch.is-on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--swatch); }
+.tk-swatch--none { position: relative; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.tk-swatch--none::after { content: ""; position: absolute; left: 7px; right: 7px; top: 50%; height: 1.5px; background: var(--text-3); transform: rotate(-45deg); }
+.tk-swatch--none.is-on { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+.tk-swatch--same { background: linear-gradient(135deg, var(--swatch) 50%, color-mix(in srgb, var(--swatch) 22%, var(--card)) 50%); box-shadow: inset 0 0 0 1.5px var(--swatch); }
+.tk-swatch--same.is-on { box-shadow: inset 0 0 0 1.5px var(--swatch), 0 0 0 2px var(--card), 0 0 0 4px var(--swatch); }
+
+/* A column's dot is a button for its colour. */
+.tk-col__dotbtn { flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 44px; margin: 0 -8px 0 -9px; padding: 0; border: 0; background: none; cursor: pointer; }
+.tk-col__dotbtn .tk-col__dot { width: 12px; height: 12px; }
+.tk-col__colors { display: flex; flex-direction: column; gap: 6px; margin: 0 4px 10px; padding: 10px; border-radius: 14px; background: var(--bg); }
+.tk-col__colors small { color: var(--text-2); font-size: 12px; }
+
+/* Carried over the middle of another task: it lights up, to go under it. */
+.tk-row.tk-nest-hot > .tk-row__line { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.tk-ghost__under { display: none; }
+.tk-ghost.is-nesting { display: block; -webkit-line-clamp: unset; }
+.tk-ghost.is-nesting > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tk-ghost.is-nesting .tk-ghost__under { display: block; margin-top: 2px; color: var(--accent); font-size: 12px; font-weight: 600; }
 .tk-empty { list-style: none; padding: 14px 10px; color: var(--text-2); font-size: 13.5px; }
 .tk-empty--drop { text-align: center; border: 1.5px dashed var(--line-strong); border-radius: 14px; margin: 2px 2px 6px; }
 
@@ -211,3 +271,4 @@ html.tk-dragging .tk-cols { scroll-snap-type: none; }
 .tk-newcol--big { flex-direction: column; gap: 12px; min-height: 280px; }
 .tk-newcol--big svg { padding: 18px; }
 .tk-home-wait { flex: 0 0 auto; align-self: center; margin: 0 12px; }
+.tk-clip .tk-more .tk-add { padding: 0; }

@@ -210,14 +210,27 @@ export function dropSection(id) {
   for (const st of [...steps.values()]) if (st.section_id === id) steps.delete(st.id);
   emit();
 }
-export async function renameSection(id, title) {
+export async function editSection(id, fields) {
   const was = sections.get(id);
   if (!was) return;
-  setSection({ ...was, title });
+  setSection({ ...was, ...fields });
   try {
-    await updateSection(id, { title });
+    await updateSection(id, fields);
   } catch (err) {
     setSection(was);
     throw err;
   }
+}
+export function renameSection(id, title) {
+  return editSection(id, { title });
+}
+
+// Sub-tasks under a step (Aaron, 2026-12-02: "subtasks" on every list):
+// after the ones it has, in its camp and column.
+export async function addUnder(userId, parent, texts) {
+  const there = snapshot.steps.filter((s) => s.parent_id === parent.id);
+  const start = there.reduce((m, s) => Math.max(m, (s.position ?? 0) + 1), 0);
+  const rows = await addSteps(userId, parent.camp_id, parent.section_id ?? null, texts, start, parent.id);
+  put(rows);
+  return rows;
 }

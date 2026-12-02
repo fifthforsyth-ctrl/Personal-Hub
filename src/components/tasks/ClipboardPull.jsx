@@ -70,7 +70,7 @@ export default function ClipboardPull() {
   const userId = user?.id;
   const toast = useToast();
   const { sections, steps, clipReady } = useTasksStore();
-  const { onTick, onText, onDrop, kidsOf } = useTaskActions();
+  const { onTick, onText, onDrop, onEdit, onAddSub, kidsOf } = useTaskActions();
   const [open, setOpen] = useState(false);
   const [pull, setPull] = useState(null); // px while a finger is pulling
   const sheet = useRef(null);
@@ -215,7 +215,7 @@ export default function ClipboardPull() {
           ) : items.length === 0 ? (
             <li className="tk-empty">Nothing on the clipboard. Thoughts you jot or say land here.</li>
           ) : (
-            items.map((st) => <TaskRow key={st.id} step={st} childrenOf={kidsOf} onTick={onTick} onText={onText} onDrop={onDrop} />)
+            items.map((st) => <TaskRow key={st.id} step={st} childrenOf={kidsOf} onTick={onTick} onText={onText} onDrop={onDrop} onEdit={onEdit} onAddSub={onAddSub} />)
           )}
         </ul>
         <div className="tk-clip__foot" role="button" aria-label="Push the clipboard back up" tabIndex={-1}>

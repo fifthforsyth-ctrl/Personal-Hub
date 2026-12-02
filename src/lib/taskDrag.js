@@ -17,13 +17,31 @@ import { haptic } from "./haptics";
 //   onPointerDown={(e) => beginDrag(e, { ids: [id], label: text, onDrop: (to) => … })}
 //
 // `to` is { campId, sectionId, beforeId }. One drag at a time.
+//
+// Held over the middle of another task's row (Aaron, 2026-12-02, as the
+// Quests lists did: drag a task onto another to nest it), that row lights
+// up and letting go puts it under that task: `to` is then { parentId }.
+// Every row, sub-tasks too, is marked <li data-step={stepId}>. Not its own
+// row, nor anything under it.
 
 let active = null;
 const EDGE = 44;
 const SPEED = 14;
 
-function landing(x, y, skip) {
+// The task the finger is over the middle half of, to go under.
+function intoRow(el, y, source) {
+  const line = el?.closest?.(".tk-row__line");
+  const li = line?.closest("[data-step]");
+  if (!li || source.contains(li)) return null;
+  const b = line.getBoundingClientRect();
+  const q = b.height / 4;
+  return y > b.top + q && y < b.bottom - q ? li : null;
+}
+
+function landing(x, y, skip, source) {
   const el = document.elementFromPoint(x, y);
+  const into = intoRow(el, y, source);
+  if (into) return { into, col: into.closest("[data-col]") };
   let col = el?.closest?.("[data-col]");
   // Below a short column (or in the gap under it), it's still that column:
   // the one straight above the finger. Never through the clipboard.
@@ -66,13 +84,17 @@ export function beginDrag(e, { ids, label, onDrop }) {
   const skip = new Set(ids);
   const ghost = document.createElement("div");
   ghost.className = "tk-ghost";
-  ghost.textContent = label || "Task";
+  const words = document.createElement("span");
+  words.textContent = label || "Task";
+  const under = document.createElement("small");
+  under.className = "tk-ghost__under";
+  ghost.append(words, under);
   document.body.appendChild(ghost);
   const line = document.createElement("div");
   line.className = "tk-dropline";
   document.body.appendChild(line);
   document.documentElement.classList.add("tk-dragging");
-  const source = e.currentTarget.closest("[data-row]") ?? e.currentTarget;
+  const source = e.currentTarget.closest("[data-step], [data-row]") ?? e.currentTarget;
   source.classList.add("tk-lifted");
   haptic("tap");
 
@@ -83,8 +105,17 @@ export function beginDrag(e, { ids, label, onDrop }) {
 
   const show = () => {
     ghost.style.transform = `translate(${x - 24}px, ${y - 22}px)`;
-    hit = landing(x, y, skip);
-    document.querySelectorAll(".tk-col-hot").forEach((n) => n !== hit?.col && n.classList.remove("tk-col-hot"));
+    hit = landing(x, y, skip, source);
+    document.querySelectorAll(".tk-col-hot").forEach((n) => (n !== hit?.col || hit?.into) && n.classList.remove("tk-col-hot"));
+    document.querySelectorAll(".tk-nest-hot").forEach((n) => n !== hit?.into && n.classList.remove("tk-nest-hot"));
+    ghost.classList.toggle("is-nesting", Boolean(hit?.into));
+    if (hit?.into) {
+      hit.into.classList.add("tk-nest-hot");
+      const words = hit.into.querySelector(".tk-text__words")?.textContent ?? "";
+      under.textContent = `Under “${words.length > 40 ? words.slice(0, 39) + "…" : words}”`;
+      line.style.display = "none";
+      return;
+    }
     if (!hit) {
       line.style.display = "none";
       return;
@@ -147,7 +178,13 @@ export function beginDrag(e, { ids, label, onDrop }) {
     source.classList.remove("tk-lifted");
     document.documentElement.classList.remove("tk-dragging");
     document.querySelectorAll(".tk-col-hot").forEach((n) => n.classList.remove("tk-col-hot"));
+    document.querySelectorAll(".tk-nest-hot").forEach((n) => n.classList.remove("tk-nest-hot"));
     active = null;
+    if (ev.type === "pointerup" && hit?.into) {
+      haptic("success");
+      onDrop?.({ parentId: hit.into.dataset.step });
+      return;
+    }
     if (ev.type === "pointerup" && hit) {
       const to = {
         campId: hit.col.dataset.camp,
