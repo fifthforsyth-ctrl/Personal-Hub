@@ -5076,10 +5076,21 @@ export const supabase = new PostgrestClient("https://hub.test/rest/v1", { fetch:
 
   const today = src("pages/Today.jsx");
   const at = (s) => today.indexOf(s);
+  // Aaron 2026-12-07: the wins moved to the top as the winning streak.
   ok(
-    "Today runs focus, timer, wins, plan, then the walk with God (Clean slate)",
-    at("<FocusStrip") > 0 && at("<FocusStrip") < at("<MinutesGlance") && at("<MinutesGlance") < at("<WinHero") && at("<WinHero") < at("<PlanSwipe") && at("<PlanSwipe") < at("<WalkWithGod")
+    "Today runs the winning streak, focus, timer, plan, then the walk with God",
+    at("<WinHero") > 0 && at("<WinHero") < at("<FocusStrip") && at("<FocusStrip") < at("<MinutesGlance") && at("<MinutesGlance") < at("<PlanSwipe") && at("<PlanSwipe") < at("<WalkWithGod")
   );
+  const hero = src("components/today/WinHero.jsx");
+  ok(
+    "the winning streak counts every win ever and has no losses (Aaron, 2026-12-07)",
+    today.includes("fetchWinCount(userId)") && today.includes("total={data?.winTotal}") && hero.includes("Winning streak") && !hero.includes("Log a loss") && !hero.includes('logTap(userId, "loss")') && !src("components/CaptureSheet.jsx").includes('setView("loss")')
+  );
+  ok(
+    "each of today's blocks has a box; unmarked ones that are over wait at the foot of Today (Aaron, 2026-12-07)",
+    /onToggleBlock=\{toggleBlock\}/.test(today) && at("<UnmarkedBlocks") > at("<WalkWithGod") && src("components/today/PlanBlocks.jsx").includes('b.state === "past" && !b.done_at') && src("lib/api.js").includes("done_at: done ? new Date().toISOString() : null")
+  );
+  ok("scripture study folds from its heading (Aaron, 2026-12-07)", /aria-expanded=\{!folded\} onClick=\{flipFolded\}/.test(src("components/today/StudyWeek.jsx")));
   ok(
     "swipe right on Today's plan for tomorrow's (Aaron, 2026-11-28)",
     /<PlanBlocks userId=\{userId\} date=\{addDays\(date, 1\)\} chunks=\{tomorrowChunks\} tomorrow \/>/.test(today) &&

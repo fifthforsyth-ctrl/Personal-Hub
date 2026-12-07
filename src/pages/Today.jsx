@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Moon, ArrowRight, Archive, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { fetchWinLosses, fetchTimeEntries, fetchOpenTimeEntry, fetchCategories, fetchDayPlan, fetchTimeChunks } from "../lib/api";
+import { fetchWinCount, fetchWinLosses, fetchTimeEntries, fetchOpenTimeEntry, fetchCategories, fetchDayPlan, fetchTimeChunks } from "../lib/api";
 import { useLoad } from "../lib/useLoad";
 import { setCategoryColors } from "../lib/categories";
 import { todayStr, addDays, fmtDayHeading, parseDateStr } from "../lib/planDates";
@@ -16,7 +16,8 @@ import MorningCheckin from "../components/today/MorningCheckin";
 import RunawayCard, { runawayFor } from "../components/today/RunawayCard";
 import OldRunaways from "../components/today/OldRunaways";
 import WindDown from "../components/today/WindDown";
-import PlanBlocks from "../components/today/PlanBlocks";
+import PlanBlocks, { UnmarkedBlocks } from "../components/today/PlanBlocks";
+import { useBlockDone } from "../components/today/useBlockDone";
 import StudyWeek from "../components/today/StudyWeek";
 import { isEvening, isLateNight } from "../components/today/dayParts";
 import { useBackOnline } from "../components/today/useBackOnline";
@@ -35,6 +36,11 @@ import "../styles/daily.css";
 // weekly minimum and a token when it's met.
 // Last, a one-line note about purchases to sort and the way into the
 // evening.
+//
+// December 2026 (Aaron, 2026-12-07): the wins became the winning streak, the
+// first card on the page and never reset (no more losses); each of today's
+// blocks has a box to mark it done, and a block that's over and unmarked
+// waits at the foot of the page until it's ticked; scripture study folds.
 //
 // What used to sit here and doesn't: the quote for the week now opens the
 // Board, the week's days are the Week tab, and projects are the Tasks tab.
@@ -57,8 +63,13 @@ import "../styles/daily.css";
 
 async function loadToday(userId, date) {
   const since = parseDateStr(date).toISOString();
-  const [wl, list, open, plan, yesterdayPlan, tomorrowPlan, chunks, tomorrowChunks, cats] = await Promise.all([
+  const [wl, winTotal, list, open, plan, yesterdayPlan, tomorrowPlan, chunks, tomorrowChunks, cats] = await Promise.all([
     fetchWinLosses(userId, { sinceISO: since, limit: 200 }),
+    // The streak: every win ever. Today still opens if it doesn't come.
+    fetchWinCount(userId).catch((err) => {
+      console.warn(err);
+      return null;
+    }),
     fetchTimeEntries(userId, { sinceISO: since, limit: 200 }),
     fetchOpenTimeEntry(userId),
     fetchDayPlan(userId, date),
@@ -83,6 +94,7 @@ async function loadToday(userId, date) {
   if (cats) setCategoryColors(cats);
   return {
     wins: wl.filter((w) => w.kind === "win"),
+    winTotal,
     entries: list.filter((e) => e.ended_at),
     running: open,
     dayPlan: plan,
@@ -112,6 +124,7 @@ export default function Today() {
     };
   }, [reload]);
   useBackOnline(reload, Boolean(error));
+  const { chunks, toggleBlock } = useBlockDone(data?.chunks);
 
   const banked = Boolean(data?.dayPlan?.banked_at);
   const evening = isEvening();
@@ -133,6 +146,9 @@ export default function Today() {
         <h1 className="page-title">Today</h1>
       </header>
 
+      {/* The winning streak, first: every win ever, never reset. */}
+      <WinHero userId={userId} date={date} rows={data?.wins} total={data?.winTotal} loaded={Boolean(data)} />
+
       <FocusStrip userId={userId} date={date} />
 
       {error && <LoadError what="today" error={error} onRetry={reload} stale={Boolean(data)} className="today__error" />}
@@ -144,8 +160,7 @@ export default function Today() {
           {yesterdayOpen && lateNight && <YesterdayBanner date={yesterday} urgent />}
           {eveningOnTop && showEvening && <EveningButton banked={eveningBanked} lastNight={lateNight} evening={evening} className="today-evening--phone" />}
           {yesterdayOpen && !lateNight && <YesterdayBanner date={yesterday} />}
-          <MinutesGlance entries={data?.entries} running={data?.running} loaded={Boolean(data)} date={date} chunks={data?.chunks} checkinOnPage={Boolean(userId && data && !runaway)} />
-          <WinHero userId={userId} date={date} rows={data?.wins} loaded={Boolean(data)} />
+          <MinutesGlance entries={data?.entries} running={data?.running} loaded={Boolean(data)} date={date} chunks={chunks} checkinOnPage={Boolean(userId && data && !runaway)} />
           {/* The week's scripture study: four minimums, a token for each. */}
           {userId && <StudyWeek userId={userId} date={date} running={data?.running} />}
           {userId && data && !runaway && <MorningCheckin userId={userId} date={date} dayPlan={data.dayPlan} running={data.running} onChanged={reload} />}
@@ -153,7 +168,7 @@ export default function Today() {
             <WindDown date={date} tomorrow={addDays(date, 1)} todayAlarm={data.dayPlan?.alarm_at} tomorrowAlarm={data.tomorrowAlarm} running={data.running} />
           )}
           {/* The day's plan, from the block you're in now; swipe for tomorrow's. */}
-          {data && <PlanSwipe userId={userId} date={date} chunks={data.chunks} tomorrowChunks={data.tomorrowChunks} />}
+          {data && <PlanSwipe userId={userId} date={date} chunks={chunks} tomorrowChunks={data.tomorrowChunks} onToggleBlock={toggleBlock} />}
           {/* Old timers that ran through the night, offered once. */}
           {userId && data && !runaway && <OldRunaways userId={userId} />}
         </div>
@@ -167,6 +182,8 @@ export default function Today() {
       </div>
 
       <div className="stack today__foot">
+        {/* Today's blocks that are over and weren't marked off. */}
+        {data && <UnmarkedBlocks chunks={chunks} onToggleBlock={toggleBlock} />}
         {/* On a phone during the day, the way into the evening closes the page. */}
         {!eveningOnTop && showEvening && <EveningButton className="today-evening--phone" />}
       </div>
@@ -177,7 +194,7 @@ export default function Today() {
 // Today's plan, and tomorrow's one swipe to the right (Aaron, 2026-11-28).
 // Two dots under the cards say which one you're on; a tap on a dot goes
 // there.
-function PlanSwipe({ userId, date, chunks, tomorrowChunks }) {
+function PlanSwipe({ userId, date, chunks, tomorrowChunks, onToggleBlock }) {
   const row = useRef(null);
   const [at, setAt] = useState(0);
   const onScroll = () => {
@@ -191,7 +208,7 @@ function PlanSwipe({ userId, date, chunks, tomorrowChunks }) {
   return (
     <div className="plan-swipe">
       <div className="plan-swipe__row" ref={row} onScroll={onScroll}>
-        <PlanBlocks userId={userId} date={date} chunks={chunks} />
+        <PlanBlocks userId={userId} date={date} chunks={chunks} onToggleBlock={onToggleBlock} />
         <PlanBlocks userId={userId} date={addDays(date, 1)} chunks={tomorrowChunks} tomorrow />
       </div>
       <div className="plan-swipe__dots">

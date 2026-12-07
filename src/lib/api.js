@@ -581,6 +581,20 @@ export async function fetchWatchedHabits(userId) {
   return data ?? [];
 }
 
+// Every win ever logged: the winning streak on Today (Aaron, 2026-12-07:
+// "this winning streak keeps going forever, it does not restart at the end
+// of the day"). Only the count comes back, not the rows.
+export async function fetchWinCount(userId) {
+  const { count, error } = await supabase.from("win_losses").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("kind", "win");
+  if (error) throw error;
+  return count ?? 0;
+}
+
+// A planned block marked done, or unmarked (done = false).
+export async function setChunkDone(chunkId, done) {
+  return updateTimeChunk(chunkId, { done_at: done ? new Date().toISOString() : null });
+}
+
 export async function fetchWinLosses(userId, { sinceISO, limit = 100 } = {}) {
   let query = supabase.from("win_losses").select("*").eq("user_id", userId).order("occurred_at", { ascending: false }).limit(limit);
   if (sinceISO) query = query.gte("occurred_at", sinceISO);

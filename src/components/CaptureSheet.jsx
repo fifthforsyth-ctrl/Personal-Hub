@@ -89,7 +89,7 @@ function CaptureSheet({ view, setView, onClose }) {
         {view === "menu" && (
           <div className="capture-grid">
             <button
-              className="capture-tile capture-tile--win"
+              className="capture-tile capture-tile--win capture-tile--wide"
               onClick={() => {
                 playClink();
                 haptic("win");
@@ -98,10 +98,6 @@ function CaptureSheet({ view, setView, onClose }) {
             >
               <Swords size={26} />
               Win
-            </button>
-            <button className="capture-tile capture-tile--quiet" onClick={() => setView("loss")}>
-              <Minus size={20} />
-              Loss
             </button>
             <button className="capture-tile" onClick={() => setView("minutes")}>
               <Clock size={20} />
