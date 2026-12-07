@@ -38,10 +38,24 @@ import "../../styles/study-week.css";
 // Study time timed somewhere else (the tracker, the watch) has no kind yet;
 // one line says how much, and opens the list to sort it with a tap. Weeks
 // that are over show their tokens in a row along the bottom.
+//
+// A tap on the heading folds the card down to its title and token count
+// (Aaron, 2026-12-07: "let me collapse the scripture study section"); it
+// stays folded on this device until it's tapped open again.
 
 const ICONS = { book: BookOpen, search: Search, review: RotateCcw, teach: Presentation };
 
 const OTHER_STUDY = "Other study";
+const FOLD_KEY = "hub.study-week-folded";
+
+function readFolded() {
+  try {
+    return localStorage.getItem(FOLD_KEY) === "1";
+  } catch (err) {
+    console.warn(err);
+    return false;
+  }
+}
 
 export default function StudyWeek({ userId, date, running }) {
   const { data: entries, error, reload, mutate } = useLoad(() => (userId ? fetchStudyEntries(userId, date) : []), [userId, date]);
@@ -50,6 +64,16 @@ export default function StudyWeek({ userId, date, running }) {
   const [sorting, setSorting] = useState(false);
   const [struck, setStruck] = useState(() => new Set());
   const [now, setNow] = useState(() => Date.now());
+  const [folded, setFolded] = useState(readFolded);
+  const flipFolded = () =>
+    setFolded((f) => {
+      try {
+        localStorage.setItem(FOLD_KEY, f ? "0" : "1");
+      } catch (err) {
+        console.warn(err);
+      }
+      return !f;
+    });
   useBackOnline(reload, Boolean(error));
 
   useEffect(() => {
@@ -129,19 +153,22 @@ export default function StudyWeek({ userId, date, running }) {
   const unsortedMinutes = unsortedShown.reduce((s, e) => s + entryMinutes(e, now), 0);
 
   return (
-    <div className="card study-week">
+    <div className={"card study-week" + (folded ? " is-folded" : "")}>
       <div className="card-head study-week__head">
-        <div>
+        <button type="button" className="study-week__fold" aria-expanded={!folded} onClick={flipFolded} title={folded ? "Open scripture study" : "Fold scripture study away"}>
           <div className="eyebrow study-week__eyebrow">This week · {daysLeft === 0 ? "last day" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}</div>
-          <span className="card-title">Scripture study</span>
-        </div>
+          <span className="card-title">
+            Scripture study
+            <ChevronDown size={16} className={"study-week__chev" + (folded ? "" : " is-open")} />
+          </span>
+        </button>
         <div className={"study-week__count" + (tally.earned === STUDY_KINDS.length ? " is-full" : "")} title="Tokens earned this week">
           <span className="mono">{tally.earned}</span>
           <span className="study-week__of">of {STUDY_KINDS.length}</span>
         </div>
       </div>
 
-      {error && !entries ? (
+      {folded ? null : error && !entries ? (
         <p className="form-error">Couldn't load this week's study. <button className="btn-link" onClick={reload}>Try again</button></p>
       ) : (
         <ul className="study-rows">
@@ -194,7 +221,7 @@ export default function StudyWeek({ userId, date, running }) {
         </ul>
       )}
 
-      {unsortedShown.length > 0 && (
+      {!folded && unsortedShown.length > 0 && (
         <div className="study-unsorted">
           <button type="button" className="study-unsorted__head" onClick={() => setSorting((s) => !s)} aria-expanded={sorting}>
             <span>
@@ -228,7 +255,7 @@ export default function StudyWeek({ userId, date, running }) {
         </div>
       )}
 
-      {showPast && (
+      {!folded && showPast && (
         <div className="study-past" aria-label="Tokens from past weeks">
           <div className="section-label">Past weeks</div>
           <div className="study-past__row">
@@ -249,7 +276,7 @@ export default function StudyWeek({ userId, date, running }) {
         </div>
       )}
 
-      {actionError && <div className="form-error" style={{ marginTop: 10 }}>{actionError}</div>}
+      {!folded && actionError && <div className="form-error" style={{ marginTop: 10 }}>{actionError}</div>}
     </div>
   );
 }

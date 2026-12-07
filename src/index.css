@@ -1540,6 +1540,8 @@ form.card + .card { margin-top: 14px; }
 .more-link.active svg { color: var(--accent); }
 
 .capture-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* No more losses (2026-12-07): the Win tile takes the whole first row. */
+.capture-tile--wide { grid-column: 1 / -1; }
 .capture-tile {
   display: flex;
   flex-direction: column;
@@ -1610,7 +1612,10 @@ form.card + .card { margin-top: 14px; }
 }
 
 .card.win-hero { padding: 22px; }
-.win-hero__top { display: flex; align-items: center; gap: 16px; }
+.win-hero__top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+/* The streak never resets (2026-12-07): its name over it, today's wins under. */
+.win-hero__eyebrow { margin-bottom: 6px; }
+.win-hero__top + .win-hero__names { margin-top: 10px; width: 100%; cursor: pointer; }
 .win-count {
   flex: none;
   font-size: 60px;

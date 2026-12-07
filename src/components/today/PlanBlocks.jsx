@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ChevronDown, NotebookPen } from "lucide-react";
 import { colorOf } from "../../lib/schedule";
 import { fmtTime, fmtTimeRange } from "../../lib/planDates";
-import { planForToday, applyOverrides } from "../../lib/todayPlan";
+import { planForToday, applyOverrides, blocksOf } from "../../lib/todayPlan";
 import LoadError from "../ui/LoadError";
 import { usePlanTicks } from "./usePlanTicks";
 
@@ -37,10 +37,15 @@ import { usePlanTicks } from "./usePlanTicks";
 // they come, or if they don't, the blocks still show from the day's plan.
 // Changing a block still happens on the day page, one tap away.
 //
+// Each of today's blocks has its own round box, to mark the block itself
+// done (Aaron, 2026-12-07). A block that's over and wasn't marked leaves
+// the card for the foot of Today ("Not marked off", UnmarkedBlocks below),
+// where it waits for its tick; marked ones fold into the corner line.
+//
 // `tomorrow` shows the next day's plan the same way (Aaron, 2026-11-28:
 // "swipe right to see tomorrow's plan"): every block is still ahead, so
 // all of them are open with what's in them.
-export default function PlanBlocks({ userId, date, chunks, tomorrow = false }) {
+export default function PlanBlocks({ userId, date, chunks, tomorrow = false, onToggleBlock = null }) {
   const clock = useNowMinutes();
   const now = tomorrow ? -1 : clock;
   const [openPast, setOpenPast] = useState(() => new Set());
@@ -70,10 +75,15 @@ export default function PlanBlocks({ userId, date, chunks, tomorrow = false }) {
   const { blocks, loose } = plan;
   const looseCount = loose.planned.length + loose.quests.length;
   const blocksMissing = chunks === null;
-  const past = blocks.filter((b) => b.state === "past");
+  // With blocks to mark, one that's over and unmarked waits at the foot of
+  // Today instead; only the marked ones fold into the corner.
+  const marking = Boolean(onToggleBlock);
+  const unmarked = marking ? blocks.filter((b) => b.state === "past" && !b.done_at) : [];
+  const onCard = marking ? blocks.filter((b) => !(b.state === "past" && !b.done_at)) : blocks;
+  const past = onCard.filter((b) => b.state === "past");
   // With nothing now or ahead, the day's blocks are all there is to show.
-  const allPast = past.length === blocks.length;
-  const listed = showPast || allPast ? blocks : blocks.filter((b) => b.state !== "past");
+  const allPast = past.length === onCard.length;
+  const listed = showPast || allPast ? onCard : onCard.filter((b) => b.state !== "past");
 
   return (
     <div className="card plan-blocks">
@@ -94,13 +104,15 @@ export default function PlanBlocks({ userId, date, chunks, tomorrow = false }) {
           Couldn't load {tomorrow ? "tomorrow's" : "today's"} blocks. They'll be back when Today reloads.
         </p>
       ) : (
-        blocks.length === 0 && looseCount === 0 && <p className="card-note plan-blocks__note">{tomorrow ? "Nothing planned for tomorrow yet." : "Nothing planned for today yet."}</p>
+        blocks.length > 0 && onCard.length === 0 ? (
+          <p className="card-note plan-blocks__note">Every block is behind you. The ones not marked off wait at the bottom of Today.</p>
+        ) : blocks.length === 0 && looseCount === 0 && <p className="card-note plan-blocks__note">{tomorrow ? "Nothing planned for tomorrow yet." : "Nothing planned for today yet."}</p>
       )}
 
       {!blocksMissing && listed.length > 0 && (
         <ol className="plan-blocks__list">
           {listed.map((b) => (
-            <Block key={b.id} block={b} open={b.state !== "past" || openPast.has(b.id)} onFlip={() => flipPast(b.id)} onToggle={toggle} />
+            <Block key={b.id} block={b} open={b.state !== "past" || openPast.has(b.id)} onFlip={() => flipPast(b.id)} onToggle={toggle} onToggleBlock={onToggleBlock} />
           ))}
         </ol>
       )}
@@ -117,8 +129,9 @@ export default function PlanBlocks({ userId, date, chunks, tomorrow = false }) {
 
 // One block: its time and name, and what's in it when it's open. A block
 // behind you opens and closes with a tap on its line.
-function Block({ block: b, open, onFlip, onToggle }) {
+function Block({ block: b, open, onFlip, onToggle, onToggleBlock }) {
   const past = b.state === "past";
+  const blockDone = Boolean(b.done_at);
   const isNow = b.state === "now";
   const canFlip = past && b.items.length > 0;
   const left = b.total - b.done;
@@ -139,12 +152,24 @@ function Block({ block: b, open, onFlip, onToggle }) {
       </span>
     </>
   );
-  const rowClass = "plan-blocks__row" + (isNow ? " is-now" : "") + (past ? " is-past" : "");
+  const rowClass = "plan-blocks__row" + (isNow ? " is-now" : "") + (past ? " is-past" : "") + (blockDone ? " is-block-done" : "");
+  const box = onToggleBlock && <BlockBox block={b} onToggleBlock={onToggleBlock} />;
   const showItems = open && b.items.length > 0;
 
   return (
     <li className={"plan-block" + (isNow ? " plan-block--now" : "") + (showItems ? " has-items" : "")}>
-      {canFlip ? (
+      {box ? (
+        <div className="plan-blocks__boxed">
+          {box}
+          {canFlip ? (
+            <button type="button" className={rowClass + " plan-blocks__row--tap"} aria-expanded={open} onClick={onFlip}>
+              {head}
+            </button>
+          ) : (
+            <div className={rowClass}>{head}</div>
+          )}
+        </div>
+      ) : canFlip ? (
         <button type="button" className={rowClass + " plan-blocks__row--tap"} aria-expanded={open} onClick={onFlip}>
           {head}
         </button>
@@ -153,6 +178,53 @@ function Block({ block: b, open, onFlip, onToggle }) {
       )}
       {showItems && <Items items={b.items} onToggle={onToggle} />}
     </li>
+  );
+}
+
+// The round box that marks a whole block done.
+function BlockBox({ block: b, onToggleBlock }) {
+  const name = b.title || "Untitled block";
+  return (
+    <label className="plan-item__check plan-blocks__box" data-haptic-skip="">
+      <input type="checkbox" checked={Boolean(b.done_at)} onChange={() => onToggleBlock(b)} aria-label={b.done_at ? `Mark “${name}” not done` : `Mark “${name}” done`} />
+    </label>
+  );
+}
+
+// Today's blocks that are over and weren't marked off, at the foot of Today
+// (Aaron, 2026-12-07). Each waits here with its box until it's ticked, then
+// joins the done ones on the plan card. Nothing shows when there are none.
+export function UnmarkedBlocks({ chunks, onToggleBlock }) {
+  const now = useNowMinutes();
+  if (!chunks?.length) return null;
+  const left = blocksOf(chunks, now).filter((b) => b.state === "past" && !b.done_at);
+  if (left.length === 0) return null;
+  return (
+    <div className="card plan-blocks plan-unmarked">
+      <div className="plan-blocks__head">
+        <span className="card-title">Not marked off</span>
+        <span className="plan-unmarked__count mono">{left.length}</span>
+      </div>
+      <ol className="plan-blocks__list">
+        {left.map((b) => (
+          <li key={b.id} className="plan-block">
+            <div className="plan-blocks__boxed">
+              <BlockBox block={b} onToggleBlock={onToggleBlock} />
+              <div className="plan-blocks__row is-past">
+                <span className="plan-blocks__time mono" title={fmtTimeRange(b.start_time, b.end_time)}>
+                  {shortTime(b.start_time)}
+                </span>
+                <span className="plan-blocks__title">
+                  <span className="dot" style={{ background: b.color ? colorOf(b.color).hex : "var(--line-strong)" }} />
+                  <span className="truncate">{b.title || "Untitled block"}</span>
+                </span>
+                <span />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

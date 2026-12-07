@@ -1031,3 +1031,24 @@ a.quote-card__source:hover { text-decoration: underline; }
 }
 .plan-swipe__dot::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); transition: background 0.15s, width 0.15s; }
 .plan-swipe__dot.is-on::after { width: 16px; border-radius: 4px; background: var(--text); }
+
+/* A box on each of today's blocks to mark the block itself done (2026-12-07). */
+.plan-blocks__boxed { display: flex; align-items: center; gap: 2px; }
+.plan-blocks__boxed > .plan-blocks__row { flex: 1; min-width: 0; }
+.plan-blocks__box { align-self: center; }
+.plan-blocks__row.is-block-done .plan-blocks__title .truncate { text-decoration: line-through; color: var(--text-3); }
+
+/* Blocks that are over and weren't marked off, at the foot of Today. */
+.plan-unmarked__count {
+  min-width: 26px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.plan-unmarked .plan-blocks__list { padding-bottom: 6px; }
+/* A block's box is a rounded square, so it reads apart from its tasks' round ones. */
+.plan-blocks__box input { border-radius: 7px; }

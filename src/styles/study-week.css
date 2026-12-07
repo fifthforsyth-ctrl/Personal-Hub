@@ -4,6 +4,24 @@
 .study-week__head { align-items: flex-start; margin-bottom: 12px; }
 .study-week__eyebrow { font-size: 10px; margin-bottom: 4px; }
 
+/* The heading folds the card away and back (2026-12-07). */
+.study-week__fold {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.study-week__fold .card-title { display: inline-flex; align-items: center; gap: 6px; }
+.study-week__chev { color: var(--text-3); transition: transform 0.15s ease; }
+.study-week__chev.is-open { transform: rotate(180deg); }
+.study-week.is-folded .study-week__head { margin-bottom: 0; }
+
 .study-week__count {
   display: flex;
   align-items: baseline;
